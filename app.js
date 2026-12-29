@@ -97,7 +97,8 @@ function mapEdge(rs) {               // middle of the widest stretch of longitud
   return best[1];
 }
 function drawMap(ctx, x0, y0, w, h, s, theme, st, z) {
-  const T=THEMES[theme], cut=st.rs.length?mapEdge(st.rs):-180;
+  // keep the map's left edge within -180..180, so one extra copy of the land either side always covers the view
+  const T=THEMES[theme], cut=st.rs.length?(mapEdge(st.rs)+180)%360-180:-180;
   const wrap=l=>(((l-cut)%360)+360)%360+cut;
   const lines=st.rs.map(r=>{const shift=wrap(r.a.lon)-r.a.lon; return {n:r.n, pts:path(r.a,r.b).map(p=>[p[0]+shift,p[1]])}});
   // Regional trips: a local grid with true proportions. Wider trips: the Natural Earth world projection.
