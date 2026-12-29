@@ -381,17 +381,30 @@ function describeTimes() {
   $("timesLabel").textContent=$("round").checked?`Number of roundtrips (adds ${n*2} flights)`:"Number of flights";
 }
 $("round").addEventListener("change",describeTimes); $("times").addEventListener("input",describeTimes);
-$("form").addEventListener("submit",e=>{
-  e.preventDefault();
+// Which airport pairs have nonstop flights (either direction). If the list didn't load, nothing is flagged.
+const NONSTOP=new Set(typeof ROUTE_PAIRS==="string" ? ROUTE_PAIRS.match(/.{6}/g) : []);
+const unusual=(o,d)=>NONSTOP.size>0 && !NONSTOP.has([o,d].sort().join(""))
+  && !flights.some(f=>(f.o===o&&f.d===d)||(f.o===d&&f.d===o));     // already on your list, so don't ask again
+const clearWarning=()=>{$("warn").hidden=true;};
+function addManual(anyway) {
   const o=picked($("from")), d=picked($("to"));
+  clearWarning();
   if (!o||!d||o===d) { $("msg").textContent=o&&o===d?"From and To are the same airport.":"Pick both airports from the suggestions."; return; }
+  if (!anyway && unusual(o,d)) {
+    $("msg").textContent="";
+    $("warnText").textContent=`We don't know of a nonstop flight between ${label(AIRPORTS.get(o))} and ${label(AIRPORTS.get(d))}. If you connected, add each leg separately.`;
+    $("warn").hidden=false; return;
+  }
   const y=$("year").value, al=airlineCode($("airline").value), batch="manual", round=$("round").checked, n=times();
   const ok=change(()=>{ for (let i=0;i<n;i++) { flights.push({o,d,date:"",y,al,batch}); if (round) flights.push({o:d,d:o,date:"",y,al,batch}); } });
   if (!ok) return;
   try { localStorage.setItem(KEY+".airline",$("airline").value); } catch (e) {}
   $("msg").textContent=`Added ${o} → ${d}${round?" and back":""}${n>1?`, ×${n}`:""}.`;
   chooseFrom(AIRPORTS.get(round?o:d)); $("to").value=""; delete $("to").dataset.code; $("times").value=1; describeTimes();
-});
+}
+$("form").addEventListener("submit",e=>{e.preventDefault(); addManual(false);});
+$("anyway").onclick=()=>addManual(true);
+for (const id of ["from","to"]) { $(id).addEventListener("input",clearWarning); $(id).nextElementSibling.addEventListener("click",clearWarning); }
 
 /* ---------- file import ---------- */
 function parseCSV(text) {

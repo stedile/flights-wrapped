@@ -41,6 +41,8 @@ details{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer;fo
 #list li{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:4px 0;gap:8px}
 #list .qty{display:flex;align-items:center;gap:6px}#list .qty button{width:38px;padding:6px 0}
 #list span small{color:var(--mute);margin-left:6px}
+#warn{border:2px solid var(--orange);border-radius:10px;padding:10px;margin-top:10px;font-size:14px}#warn p{margin:0 0 8px}
+footer{font-size:12px;color:var(--mute);margin-top:24px}footer a{color:var(--blue)}
 #preview{width:100%;border-radius:14px;display:block;margin-top:10px}
 [hidden]{display:none!important}
 </style>
@@ -65,6 +67,7 @@ details{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer;fo
     <label for="times" id="timesLabel">Number of flights</label><input type="number" id="times" inputmode="numeric" min="1" max="200" value="1">
     <label for="airline">Airline (optional)</label><input id="airline" list="airlines" placeholder="Name or code, e.g. United or UA"><datalist id="airlines"></datalist>
     <button class="main">Add flight</button>
+    <div id="warn" role="alert" hidden><p id="warnText"></p><button type="button" id="anyway">Add anyway</button></div>
     <button type="button" class="link" id="undo" hidden>Undo last change</button>
   </form>
 </section>
@@ -100,8 +103,10 @@ CUN,DEN,2026-03-20</pre></details>
   <button class="main" id="save" disabled>Save or share image</button>
   <p id="saveNote" style="font-size:14px"></p>
 </div>
+<footer>Nonstop route check uses <a href="https://whatflieswhere.com/data/routes" target="_blank" rel="noopener">route data from WhatFliesWhere</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>), reduced to airport pairs.</footer>
 </main>
 <script src="data.js"></script>
+<script src="routes.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

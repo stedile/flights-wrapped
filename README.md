@@ -16,6 +16,7 @@ Enter them by hand, upload a CSV or PDF, or paste the activity list from the Uni
 
 ## Credits
 
+- Nonstop routes: [WhatFliesWhere](https://whatflieswhere.com/data/routes), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), reduced to airport pairs. Non-commercial use only. To refresh, download its `routes.csv` and run `python3 make_routes.py routes.csv`.
 - Airport data: [airportsdata](https://github.com/mborsetti/airportsdata)
 - Map outlines: [Natural Earth](https://www.naturalearthdata.com/)
 - Font: [Poppins](https://fonts.google.com/specimen/Poppins) (SIL Open Font License)
