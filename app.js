@@ -292,7 +292,11 @@ function refresh() {
   $("count").textContent=list.length?`${list.length} flight${list.length>1?"s":""} on your map`+(hidden?` (${hidden} from other years)`:""):"Add a flight to start your map";
   const groups=new Map();
   for (const f of flights) { const k=[f.o,f.d,f.date||yearOf(f),f.al].join("|"); (groups.get(k)||groups.set(k,[]).get(k)).push(f); }
-  $("list").replaceChildren(...[...groups.values()].reverse().map(g=>{
+  const all=[...groups.values()].reverse(), matches=matcher($("find").value);
+  $("findbox").hidden=all.length<=SEARCH_FROM && !$("find").value;    // only offered once the list gets long
+  const rows=all.filter(g=>matches(g[0])), n=rows.reduce((t,g)=>t+g.length,0);
+  $("found").textContent=!$("find").value.trim() ? "" : n ? `Showing ${n} of ${flights.length} flights` : "No flights match.";
+  $("list").replaceChildren(...rows.map(g=>{
     const f=g[0], li=document.createElement("li"), span=document.createElement("span"), small=document.createElement("small"), qty=document.createElement("div");
     span.textContent=`${f.o} → ${f.d}`; small.textContent=[AIRPORTS.get(f.d).city,f.date||yearOf(f),f.al&&airlineName(f.al)].filter(Boolean).join(" · ");
     span.append(small); qty.className="qty";
@@ -308,6 +312,20 @@ function refresh() {
   $("hints").replaceChildren(...hints(list).map(t=>Object.assign(document.createElement("li"),{textContent:t})));
   drawLive(); clearTimeout(timer); timer=setTimeout(drawImage,350);
 }
+const SEARCH_FROM=8;
+const MONTH_NAMES="january february march april may june july august september october november december".split(" ");
+function matcher(query) {            // every word typed must match the start of a word about the flight
+  const terms=fold(query).split(/[^a-z0-9]+/).filter(Boolean);
+  const codes=new Set(flights.flatMap(f=>[f.o.toLowerCase(),f.d.toLowerCase()]));
+  return f=>{
+    const ends=[AIRPORTS.get(f.o),AIRPORTS.get(f.d)];
+    const words=fold([...ends.flatMap(a=>[a.code,a.city,a.name]), f.al&&airlineName(f.al), f.al, yearOf(f),
+      f.date&&MONTH_NAMES[+f.date.slice(5,7)-1]].filter(Boolean).join(" ")).split(/[^a-z0-9]+/);
+    // a code on your list means that airport only, so "den" doesn't also find Denpasar
+    return terms.every(t=>codes.has(t) ? ends.some(a=>a.code.toLowerCase()===t) : words.some(w=>w.startsWith(t)));
+  };
+}
+$("find").addEventListener("input",()=>{ refresh(); $("list").scrollTop=0; });
 function change(fn) {
   undoStack.push(JSON.stringify(flights)); if (undoStack.length>30) undoStack.shift();
   fn();
@@ -618,7 +636,7 @@ $("export").onclick=async()=>{
 let armed=0;
 $("clear").onclick=()=>{
   if (Date.now()-armed>4000) { armed=Date.now(); $("clear").textContent="Tap again to clear all"; setTimeout(()=>$("clear").textContent="Clear all",4000); return; }
-  change(()=>flights=[]); $("clear").textContent="Clear all";
+  $("find").value=""; change(()=>flights=[]); $("clear").textContent="Clear all";
 };
 
 /* ---------- start ---------- */
