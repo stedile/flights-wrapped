@@ -395,10 +395,26 @@ const picked=el=>el.dataset.code || (AIRPORTS.has(el.value.trim().toUpperCase())
 $("airlines").replaceChildren(...Object.entries(AIRLINES).map(([c,n])=>new Option(c,n)));
 try { $("airline").value=localStorage.getItem(KEY+".airline")||""; } catch (e) {}
 const times=()=>Math.min(200,Math.max(1,parseInt($("times").value,10)||1));
+const MAX_STOPS=3, stopInputs=()=>[...$("stops").querySelectorAll("input")];
 function describeTimes() {
-  const n=times();
-  $("timesLabel").textContent=$("round").checked?`Number of roundtrips (adds ${n*2} flights)`:"Number of flights";
+  const n=times(), round=$("round").checked, stops=stopInputs().length;
+  $("timesLabel").textContent=stops ? `Number of trips (adds ${n*(stops+1)*(round?2:1)} flights)`
+    : round ? `Number of roundtrips (adds ${n*2} flights)` : "Number of flights";
 }
+function stopsChanged() {
+  stopInputs().forEach((input,i)=>{ input.id=`via${i}`; input.closest(".stop").previousElementSibling.htmlFor=input.id; });
+  $("addStop").hidden=stopInputs().length>=MAX_STOPS; clearWarning(); describeTimes();
+}
+$("addStop").onclick=()=>{
+  const box=document.createElement("div"), name=Object.assign(document.createElement("label"),{textContent:"Via"});
+  const row=Object.assign(document.createElement("div"),{className:"stop"}), pick=Object.assign(document.createElement("div"),{className:"pick"});
+  const input=Object.assign(document.createElement("input"),{placeholder:"City or airport code"});
+  const opts=Object.assign(document.createElement("div"),{className:"opts",hidden:true});
+  const remove=Object.assign(document.createElement("button"),{type:"button",textContent:"✕"});
+  remove.setAttribute("aria-label","Remove this stop"); remove.onclick=()=>{box.remove(); stopsChanged();};
+  pick.append(input,opts); row.append(pick,remove); box.append(name,row); $("stops").append(box);
+  picker(input); watch(input); stopsChanged(); input.focus();
+};
 $("round").addEventListener("change",describeTimes); $("times").addEventListener("input",describeTimes);
 // Which airport pairs have nonstop flights (either direction). If the list didn't load, nothing is flagged.
 const NONSTOP=new Set(typeof ROUTE_PAIRS==="string" ? ROUTE_PAIRS.match(/.{6}/g) : []);
@@ -406,24 +422,32 @@ const unusual=(o,d)=>NONSTOP.size>0 && !NONSTOP.has([o,d].sort().join(""))
   && !flights.some(f=>(f.o===o&&f.d===d)||(f.o===d&&f.d===o));     // already on your list, so don't ask again
 const clearWarning=()=>{$("warn").hidden=true;};
 function addManual(anyway) {
-  const o=picked($("from")), d=picked($("to"));
+  const fields=[$("from"),...stopInputs(),$("to")], codes=fields.map(picked), stops=fields.length-2;
   clearWarning();
-  if (!o||!d||o===d) { $("msg").textContent=o&&o===d?"From and To are the same airport.":"Pick both airports from the suggestions."; return; }
-  if (!anyway && unusual(o,d)) {
-    $("msg").textContent="";
-    $("warnText").textContent=`We don't know of a nonstop flight between ${label(AIRPORTS.get(o))} and ${label(AIRPORTS.get(d))}. If you connected, add each leg separately.`;
+  const say=text=>{$("msg").textContent=text;};
+  if (codes.some(c=>!c)) return say(stops ? "Pick every airport from the suggestions, or remove the empty stop." : "Pick both airports from the suggestions.");
+  const legs=codes.slice(1).map((d,i)=>[codes[i],d]);
+  if (legs.some(([o,d])=>o===d)) return say(stops ? "Two airports in a row are the same." : "From and To are the same airport.");
+  const unknown=legs.filter(([o,d])=>unusual(o,d));
+  if (!anyway && unknown.length) {
+    say("");
+    const names=unknown.map(([o,d])=>`${label(AIRPORTS.get(o))} and ${label(AIRPORTS.get(d))}`).join(", or between ");
+    $("warnText").textContent=`We don't know of a nonstop flight between ${names}. `+(stops?"Check those airports.":"If you connected, use Add a stop.");
     $("warn").hidden=false; return;
   }
   const y=$("year").value, al=airlineCode($("airline").value), batch="manual", round=$("round").checked, n=times();
-  const ok=change(()=>{ for (let i=0;i<n;i++) { flights.push({o,d,date:"",y,al,batch}); if (round) flights.push({o:d,d:o,date:"",y,al,batch}); } });
+  const trip=round ? [...legs, ...legs.map(([o,d])=>[d,o]).reverse()] : legs;
+  const ok=change(()=>{ for (let i=0;i<n;i++) for (const [o,d] of trip) flights.push({o,d,date:"",y,al,batch}); });
   if (!ok) return;
   try { localStorage.setItem(KEY+".airline",$("airline").value); } catch (e) {}
-  $("msg").textContent=`Added ${o} → ${d}${round?" and back":""}${n>1?`, ×${n}`:""}.`;
-  chooseFrom(AIRPORTS.get(round?o:d)); $("to").value=""; delete $("to").dataset.code; $("times").value=1; describeTimes();
+  say(`Added ${codes.join(" → ")}${round?" and back":""}${n>1?`, ×${n}`:""}.`);
+  chooseFrom(AIRPORTS.get(codes[round?0:codes.length-1])); $("to").value=""; delete $("to").dataset.code; $("times").value=1;
+  $("stops").replaceChildren(); stopsChanged();
 }
 $("form").addEventListener("submit",e=>{e.preventDefault(); addManual(false);});
 $("anyway").onclick=()=>addManual(true);
-for (const id of ["from","to"]) { $(id).addEventListener("input",clearWarning); $(id).nextElementSibling.addEventListener("click",clearWarning); }
+function watch(input) { input.addEventListener("input",clearWarning); input.nextElementSibling.addEventListener("click",clearWarning); }
+watch($("from")); watch($("to"));
 
 /* ---------- file import ---------- */
 function parseCSV(text) {
