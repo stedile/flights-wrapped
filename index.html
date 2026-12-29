@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flights Wrapped</title>
+<meta name="claude:search" content="Flights Wrapped turns a year of flights into a shareable recap image. Add flights by hand or upload a CSV, United, Delta or American activity and watch great-circle routes appear on a colorful map. A year-in-review flight map and travel stats maker.">
+<style>
+:root{--bg:#fff8ec;--card:#fff;--ink:#10163a;--mute:#5d6280;--line:#e4ded0;--blue:#2453ee;--pink:#ff3d94;--orange:#ff6b1f}
+@media (prefers-color-scheme:dark){:root{--bg:#10163a;--card:#1b2458;--ink:#fff;--mute:#b8bddd;--line:#38427a;--blue:#8aa4ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:12px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:4px 0 6px}header select{width:auto;font-weight:700}h1{margin:0;font-size:26px}h1 b{color:var(--orange)}
+h2{font-size:18px;margin:26px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+#mapbox{position:sticky;top:0;z-index:3;background:var(--bg);padding:6px 0}
+#live{display:block;width:100%;border-radius:14px;touch-action:none;background:#fff}
+#mapnote{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);min-height:22px}
+.tabs{display:flex;gap:8px;margin:8px 0}
+button,select,input{font:inherit;color:inherit}
+input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px}
+button{padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button.main{background:var(--pink);border-color:var(--pink);color:#10163a;font-weight:700;width:100%;margin-top:10px}
+button[disabled]{opacity:.45}
+.tabs button{flex:1}.tabs button[aria-selected=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+@media (prefers-color-scheme:dark){.tabs button[aria-selected=true]{color:#10163a}}
+.link{border:0;background:none;color:var(--blue);padding:4px;text-decoration:underline}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 2px}
+label.check{display:flex;gap:8px;align-items:center;font-size:16px;color:var(--ink);margin-top:12px}
+label.check input{width:20px;height:20px}
+.pick{position:relative}
+.opts{position:absolute;z-index:4;left:0;right:0;background:var(--card);border:1px solid var(--line);border-radius:10px;max-height:240px;overflow:auto;box-shadow:0 8px 24px #0004}
+.opts button{display:block;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line)}
+.opts small{display:block;color:var(--mute)}
+details{border-top:1px solid var(--line);padding:8px 0}summary{cursor:pointer;font-weight:600}
+#msg,#hints{font-size:14px}#hints li{margin:4px 0}
+#list{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto}
+#list li{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:4px 0;gap:8px}
+#list .qty{display:flex;align-items:center;gap:6px}#list .qty button{width:38px;padding:6px 0}
+#list span small{color:var(--mute);margin-left:6px}
+#preview{width:100%;border-radius:14px;display:block;margin-top:10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Flights <b>Wrapped</b></h1><select id="year" aria-label="Year"></select></header>
+<div id="mapbox">
+  <canvas id="live" aria-label="Map of your flights"></canvas>
+  <div id="mapnote"><span id="count">Add a flight to start your map</span><button class="link" id="reset" hidden>Reset zoom</button></div>
+</div>
+<div id="msg" role="status"></div>
+<div class="tabs" role="tablist">
+  <button role="tab" id="tabAdd" aria-selected="true">Enter flights</button>
+  <button role="tab" id="tabUp" aria-selected="false">Upload or paste</button>
+</div>
+<section class="card" id="paneAdd">
+  <form id="form" autocomplete="off">
+    <label for="from">From</label><div class="pick"><input id="from" placeholder="City or airport code"><div class="opts" hidden></div></div>
+    <label for="to">To</label><div class="pick"><input id="to" placeholder="City or airport code"><div class="opts" hidden></div></div>
+    <label class="check"><input type="checkbox" id="round"> Roundtrip</label>
+    <label for="times" id="timesLabel">Number of flights</label><input type="number" id="times" inputmode="numeric" min="1" max="200" value="1">
+    <label for="airline">Airline (optional)</label><input id="airline" list="airlines" placeholder="Name or code, e.g. United or UA"><datalist id="airlines"></datalist>
+    <button class="main">Add flight</button>
+    <button type="button" class="link" id="undo" hidden>Undo last change</button>
+  </form>
+</section>
+<section class="card" id="paneUp" hidden>
+  <input type="file" id="file" accept=".csv,.txt,.pdf,text/csv,application/pdf">
+  <p style="font-size:13px;color:var(--mute);margin:8px 0">Your file is read on this device and is never uploaded.</p>
+  <details><summary>CSV file</summary><p>One flight per row, with <code>origin</code> and <code>destination</code> columns holding airport codes. <code>date</code>, <code>airline</code> (name or code) and <code>count</code> (times flown) columns are optional. Rows with no date count toward the year selected at the top. A roundtrip is two rows.</p><pre>origin,destination,date
+DEN,CUN,2026-03-14
+CUN,DEN,2026-03-20</pre></details>
+  <details><summary>United</summary><p><strong>To paste:</strong> on the united.com website, open your MileagePlus account activity, select and copy the list, and paste it in the box at the bottom.</p><p><strong>Or upload a file:</strong></p><ol><li>On a computer, sign in at united.com and open your MileagePlus account activity.</li><li>Choose the full activity view and set the dates to the year you want.</li><li>Download the CSV and choose it above.</li></ol><p>Flights credited to another program may be missing, and dates can be the posting date.</p><p><strong>Check that your flights go back to the start of the year.</strong> If they don't, you may get better results on a computer.</p></details>
+  <details><summary>Delta</summary><p><strong>Use the delta.com website, not the Delta app.</strong> The app doesn't let you copy your flights.</p><ol><li>Sign in at delta.com and open SkyMiles, then Account Activity.</li><li>Set the date range to the year you want.</li><li>Either save the page as a PDF and choose it above, or select and copy the flight list, and paste it in the box at the bottom. You don't need the whole page.</li></ol>
+    <p>Only flights credited to your SkyMiles account appear.</p><p><strong>Check that your flights go back to the start of the year.</strong> If they don't, you may get better results on a computer.</p></details>
+  <details><summary>American</summary><p><strong>Use the aa.com website, not the American app.</strong> The app doesn't let you copy your flights.</p><ol><li>Sign in at aa.com and open your AAdvantage account activity.</li><li>Set a custom date range for the year you want, and check that every transaction is showing.</li><li>Either save the page as a PDF and choose it above, or select and copy the flight list, and paste it in the box below. You don't need the whole page.</li></ol><p>Only flights in your AAdvantage activity appear.</p><p><strong>Check that your flights go back to the start of the year.</strong> If they don't, you may get better results on a computer.</p></details>
+  <details><summary>Southwest (coming soon)</summary><p>Southwest isn't supported yet. For now, enter flights by hand or put them in a CSV.</p></details>
+  <label for="paste">Or paste your United, Delta or American flight list</label>
+  <textarea id="paste" rows="4" placeholder="Paste the flight rows here" style="width:100%;font:16px system-ui;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px"></textarea>
+  <button type="button" class="main" id="pasteAdd">Add pasted flights</button>
+</section>
+<h2>Your flights</h2>
+<div class="card">
+  <ul id="hints"></ul>
+  <ul id="list"></ul>
+  <p id="empty">No flights yet.</p>
+  <button class="link" id="export">Download as CSV</button>
+  <button class="link" id="clear">Clear all</button>
+  <textarea id="csvout" rows="6" hidden readonly style="width:100%"></textarea>
+</div>
+<h2>Your share image</h2>
+<div class="card">
+  <label for="title">Title</label><input id="title" value="FLIGHTS WRAPPED" maxlength="28">
+  <label for="theme">Style</label><select id="theme"><option value="pop">Light</option><option value="night">Dark</option></select>
+    <canvas id="preview" width="2160" height="3840" hidden></canvas>
+  <button class="main" id="save" disabled>Save or share image</button>
+  <p id="saveNote" style="font-size:14px"></p>
+</div>
+</main>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
