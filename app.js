@@ -64,8 +64,12 @@ function path(a, b) {                // great-circle points with continuous long
 function summarize(list) {
   const routes=new Map(), visits=new Map(), airlines=new Map();
   const add=(m,k)=>m.set(k,(m.get(k)||0)+1);
+  const legs=new Set(list.map(f=>f.o+" "+f.d));   // which directions were actually flown
   for (const f of list) { add(routes,[f.o,f.d].sort().join(" ")); add(visits,f.o); add(visits,f.d); if (f.al) add(airlines,airlineCode(f.al)); }
-  const rs=[...routes].map(([k,n])=>{const [o,d]=k.split(" ");return {a:AIRPORTS.get(o),b:AIRPORTS.get(d),n}});
+  const rs=[...routes].map(([k,n])=>{const [o,d]=k.split(" ");const there=legs.has(k), back=legs.has(`${d} ${o}`);
+    // an arrow for a route flown one way only, a dash for both ways
+    const label=there&&back ? `${o}–${d}` : there ? `${o}→${d}` : `${d}→${o}`;
+    return {a:AIRPORTS.get(o),b:AIRPORTS.get(d),n,label}});
   const best=m=>[...m].reduce((x,y)=>y[1]>x[1]?y:x,["",0]);
   let total=0, longest=null, top=null;
   for (const r of rs) { r.mi=miles(r.a,r.b); total+=r.mi*r.n; if (!longest||r.mi>longest.mi) longest=r; if (!top||r.n>top.n) top=r; }
@@ -214,7 +218,7 @@ function drawImage() {
   if (words.length>1) text(540,326,words.slice(1).join(" "),136,COLORS.ORANGE,"PopXB",1000);
   box(30,405,1020,545,T.panel);
   drawMap(ctx,45,418,990,520,{border:.55,line:1.39,dot:3.5,hub:7,font:14},theme,st,{k:1,x:0,y:0});
-  const {LIME,PINK,BLUE,YELLOW,ORANGE,PURPLE,NAVY}=COLORS, code=r=>`${r.a.code}–${r.b.code}`;
+  const {LIME,PINK,BLUE,YELLOW,ORANGE,PURPLE,NAVY}=COLORS;
   if (strip) {                       // airline strip under the map
     const named=st.airlines.slice(0,3), rest=st.airlines.slice(3).reduce((n,a)=>n+a[1],0);
     const unknown=list.filter(f=>!f.al).length;
@@ -235,8 +239,8 @@ function drawImage() {
     [String(list.length), list.length===1?"FLIGHT TAKEN":"FLIGHTS TAKEN", LIME, NAVY],
     [Math.round(st.total).toLocaleString("en-US"), "MILES FLOWN", PINK, NAVY],
     one?[String(st.visits.size),"AIRPORTS VISITED",BLUE,"#fff"]:[String(st.countries.size),"COUNTRIES & TERRITORIES",BLUE,"#fff"],
-    [`${Math.round(st.longest.mi).toLocaleString("en-US")} MI`, `LONGEST · ${code(st.longest)}`, YELLOW, NAVY],
-    [code(st.top), `${st.ties>1?"A ":""}TOP ROUTE · ${st.top.n} FLIGHT${st.top.n>1?"S":""}`, ORANGE, NAVY],
+    [`${Math.round(st.longest.mi).toLocaleString("en-US")} MI`, `LONGEST · ${st.longest.label}`, YELLOW, NAVY],
+    [st.top.label, `${st.ties>1?"A ":""}TOP ROUTE · ${st.top.n} FLIGHT${st.top.n>1?"S":""}`, ORANGE, NAVY],
     [st.hub, `HOME HUB · ${st.visits.get(st.hub)} FLIGHT${st.visits.get(st.hub)>1?"S":""}`, PURPLE, NAVY]];
   cards.forEach(([v,label,bg,fg],i)=>{
     const x=30+(i%3)*346, y=975+strip+Math.floor(i/3)*175;
