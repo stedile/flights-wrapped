@@ -433,14 +433,23 @@ function addManual(anyway) {
   const legs=codes.slice(1).map((d,i)=>[codes[i],d]);
   if (legs.some(([o,d])=>o===d)) return say(stops ? "Two airports in a row are the same." : "From and To are the same airport.");
   const unknown=legs.filter(([o,d])=>unusual(o,d));
-  if (!anyway && unknown.length) {
+  const round=$("round").checked;
+  const trip=round ? [...legs, ...legs.map(([o,d])=>[d,o]).reverse()] : legs;
+  const year=$("year").value;            // same direction, same year, however it was added
+  const repeats=[...new Set(trip.map(([o,d])=>`${o} ${d}`))].flatMap(k=>{
+    const [o,d]=k.split(" "), n=shown().filter(f=>f.o===o&&f.d===d).length;
+    return n ? [`${o} → ${d} (×${n})`] : [];
+  });
+  if (!anyway && (unknown.length || repeats.length)) {
     say("");
     const names=unknown.map(([o,d])=>`${label(AIRPORTS.get(o))} and ${label(AIRPORTS.get(d))}`).join(", or between ");
-    $("warnText").textContent=`We don't know of a nonstop flight between ${names}. `+(stops?"Check those airports.":"If you connected, use Add a stop.");
+    $("warnText").textContent=[
+      repeats.length && `Already on your ${year} list: ${repeats.join(", ")}. Add only if you flew it again.`,
+      unknown.length && `We don't know of a nonstop flight between ${names}. `+(stops?"Check those airports.":"If you connected, use Add a stop."),
+    ].filter(Boolean).join(" ");
     $("warn").hidden=false; return;
   }
-  const y=$("year").value, al=airlineCode($("airline").value), batch="manual", round=$("round").checked, n=times();
-  const trip=round ? [...legs, ...legs.map(([o,d])=>[d,o]).reverse()] : legs;
+  const y=$("year").value, al=airlineCode($("airline").value), batch="manual", n=times();
   const ok=change(()=>{ for (let i=0;i<n;i++) for (const [o,d] of trip) flights.push({o,d,date:"",y,al,batch}); });
   if (!ok) return;
   try { localStorage.setItem(KEY+".airline",$("airline").value); } catch (e) {}
@@ -672,6 +681,7 @@ $("tabAdd").onclick=()=>tab(true); $("tabUp").onclick=()=>tab(false);
 function tab(add) { $("paneAdd").hidden=!add; $("paneUp").hidden=add; $("tabAdd").setAttribute("aria-selected",add); $("tabUp").setAttribute("aria-selected",!add); }
 $("year").addEventListener("change",()=>{ try { localStorage.setItem(KEY+".year",$("year").value); } catch (e) {} zoom={k:1,x:0,y:0}; });
 for (const id of ["year","theme","title"]) $(id).addEventListener("input",refresh);
+$("year").addEventListener("input",clearWarning); $("round").addEventListener("change",clearWarning);
 addEventListener("resize",drawLive);
 Promise.all([["PopXB","ExtraBold"],["PopSB","SemiBold"]].map(([n,w])=>
   new FontFace(n,`url(data:font/woff;base64,${DATA.fonts[w]})`).load().then(f=>document.fonts.add(f)))).catch(()=>{}).then(refresh);

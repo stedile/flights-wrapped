@@ -63,7 +63,12 @@ Every input path produces the same flight record. One record is one leg flown on
 - **Roundtrip:** appends the same legs reversed.
 - **Number of flights / trips:** repeats the whole set, 1 to 200 times.
 - **Airline:** optional. Known names and codes are normalised ("United" and "UA" become `UA`). Anything else is kept as typed, up to 20 characters.
-- Manual flights have no date, take the selected year, and are **not** checked for duplicates.
+- Manual flights have no date and take the selected year.
+- **Duplicate warning:** if a leg (same direction) is already on the list for the selected year, however it was added, the form shows how many times and asks you to confirm with "Add anyway". With "Roundtrip", return legs are checked too.
+
+### Airline names
+
+`AIRLINES` in `app.js` is a hand-written table of IATA codes and display names covering a selection of carriers. It does not come from a dataset and is not updated automatically. A name or code that is not in it is stored and shown as typed, so add an entry there to support another airline.
 
 ### Nonstop warning
 
