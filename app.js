@@ -8,9 +8,16 @@ const THEMES = {pop:{page:"#fff8ec",panel:"#ffffff",ink:"#10163a",line:"#10163a"
 const KEY = "flightsWrapped.v1";
 const AIRLINES = Object.fromEntries("UA:United,DL:Delta,AA:American,WN:Southwest,AS:Alaska,B6:JetBlue,NK:Spirit,F9:Frontier,HA:Hawaiian,SY:Sun Country,G4:Allegiant,AC:Air Canada,WS:WestJet,AM:Aeromexico,Y4:Volaris,CM:Copa,AV:Avianca,2K:Avianca Ecuador,LA:LATAM,G3:GOL,AD:Azul,AR:Aerolineas Argentinas,BA:British Airways,VS:Virgin Atlantic,AF:Air France,KL:KLM,LH:Lufthansa,EN:Air Dolomiti,LX:SWISS,OS:Austrian,SN:Brussels Airlines,IB:Iberia,VY:Vueling,TP:TAP Air Portugal,AZ:ITA Airways,AY:Finnair,SK:SAS,DY:Norwegian,FI:Icelandair,EI:Aer Lingus,FR:Ryanair,U2:easyJet,W6:Wizz Air,LO:LOT,A3:Aegean,TK:Turkish,EK:Emirates,QR:Qatar,EY:Etihad,SV:Saudia,LY:El Al,ET:Ethiopian,KQ:Kenya Airways,SA:South African,MS:EgyptAir,AT:Royal Air Maroc,AI:Air India,6E:IndiGo,SQ:Singapore Airlines,TR:Scoot,MH:Malaysia,AK:AirAsia,GA:Garuda,TG:Thai,PG:Bangkok Airways,FD:Thai AirAsia,VN:Vietnam Airlines,VJ:VietJet,PR:Philippine Airlines,5J:Cebu Pacific,CX:Cathay Pacific,HX:Hong Kong Airlines,CI:China Airlines,BR:EVA Air,JX:Starlux,CA:Air China,MU:China Eastern,CZ:China Southern,HU:Hainan,KE:Korean Air,OZ:Asiana,NH:ANA,JL:Japan Airlines,MM:Peach,QF:Qantas,JQ:Jetstar,VA:Virgin Australia,NZ:Air New Zealand,FJ:Fiji Airways,KB:Drukair,B3:Bhutan Airlines".split(",").map(p=>p.split(":")));
 const squash=s=>s.toLowerCase().replace(/[^a-z0-9]/g,"").replace(/(airlines|airways)$/,"");
-const AIRLINE_CODES=new Map(Object.entries(AIRLINES).flatMap(([c,n])=>[[c.toLowerCase(),c],[squash(n),c]]));
+// AIRLINES (short names, above) wins over the full list in airlines.js, which is listed busiest first
+const NAMES={...(typeof AIRLINE_NAMES==="undefined"?{}:AIRLINE_NAMES), ...AIRLINES};
+const AIRLINE_CODES=new Map();
+for (const c of Object.keys(NAMES)) AIRLINE_CODES.set(c.toLowerCase(),c);
+for (const [c,n] of [...Object.entries(AIRLINES), ...Object.entries(NAMES)]) {
+  const k=squash(n); if (k && !AIRLINE_CODES.has(k)) AIRLINE_CODES.set(k,c);
+}
+for (const [k,c] of [["swa","WN"],["uc","LA"]]) AIRLINE_CODES.set(k,c);   // other codes people use
 const airlineCode=text=>{const t=(text||"").trim(); return AIRLINE_CODES.get(squash(t))||t.slice(0,20);};  // "United", "UA" -> UA
-const airlineName=code=>Object.hasOwn(AIRLINES,code)?AIRLINES[code]:code;
+const airlineName=code=>{const c=airlineCode(code); return Object.hasOwn(NAMES,c)?NAMES[c]:c;};
 const MAX=3000;                      // far more than anyone flies in several years; keeps the page responsive
 const TOO_MANY=`That would take you past ${MAX.toLocaleString("en-US")} flights, the most this page can hold.`;
 const thisYear = new Date().getMonth() < 3 ? new Date().getFullYear()-1 : new Date().getFullYear();
@@ -20,7 +27,7 @@ const text=(v,pattern)=>typeof v==="string"&&pattern.test(v)?v:"";
 function clean(f) {                  // saved entries are rebuilt field by field
   if (!f || !AIRPORTS.has(f.o) || !AIRPORTS.has(f.d)) return [];
   const date=text(f.date,/^\d{4}-\d\d-\d\d$/), y=text(f.y,/^\d{4}$/);
-  return [{o:f.o, d:f.d, date, y:date?y:y||String(thisYear), al:typeof f.al==="string"?f.al.slice(0,20):"", batch:text(f.batch,/^[a-z0-9]{1,30}$/)}];
+  return [{o:f.o, d:f.d, date, y:date?y:y||String(thisYear), al:typeof f.al==="string"?airlineCode(f.al):"", batch:text(f.batch,/^[a-z0-9]{1,30}$/)}];
 }
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s)) flights = s.slice(0,MAX).flatMap(clean); } catch (e) {}
 
